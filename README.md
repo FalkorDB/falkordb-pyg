@@ -57,9 +57,7 @@ graph.query("CREATE (:paper {x: [0.0, 1.0, 0.5], y: 1})")
 
 # Create edges
 graph.query(
-    "MATCH (a:paper), (b:paper) "
-    "WHERE ID(a) = 0 AND ID(b) = 1 "
-    "CREATE (a)-[:cites]->(b)"
+    "MATCH (a:paper), (b:paper) WHERE ID(a) = 0 AND ID(b) = 1 CREATE (a)-[:cites]->(b)"
 )
 ```
 
@@ -105,11 +103,11 @@ for batch in loader:
 from falkordb_pyg import get_remote_backend
 
 feature_store, graph_store = get_remote_backend(
-    host="localhost",           # FalkorDB / Redis hostname
-    port=6379,                  # FalkorDB / Redis port
-    graph_name="default",       # Graph name in FalkorDB
-    node_type_to_label=None,    # Dict[str, str] — PyG type → FalkorDB label
-    edge_type_to_rel=None,      # Dict[Tuple, str] — PyG edge triple → rel type
+    host="localhost",  # FalkorDB / Redis hostname
+    port=6379,  # FalkorDB / Redis port
+    graph_name="default",  # Graph name in FalkorDB
+    node_type_to_label=None,  # Dict[str, str] — PyG type → FalkorDB label
+    edge_type_to_rel=None,  # Dict[Tuple, str] — PyG edge triple → rel type
 )
 ```
 
@@ -133,8 +131,8 @@ Implements [`torch_geometric.data.FeatureStore`](https://pytorch-geometric.readt
 
 ```python
 FalkorDBFeatureStore(
-    graph,                     # falkordb.Graph instance
-    node_type_to_label=None,   # Optional Dict[str, str]
+    graph,  # falkordb.Graph instance
+    node_type_to_label=None,  # Optional Dict[str, str]
 )
 ```
 
@@ -155,9 +153,9 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 
 ```python
 FalkorDBGraphStore(
-    graph,                     # falkordb.Graph instance
-    node_type_to_label=None,   # Optional Dict[str, str]
-    edge_type_to_rel=None,     # Optional Dict[Tuple[str,str,str], str]
+    graph,  # falkordb.Graph instance
+    node_type_to_label=None,  # Optional Dict[str, str]
+    edge_type_to_rel=None,  # Optional Dict[Tuple[str,str,str], str]
 )
 ```
 
@@ -171,7 +169,9 @@ A [`TensorAttr`](https://pytorch-geometric.readthedocs.io/en/latest/modules/data
 from falkordb_pyg.feature_store import FalkorDBTensorAttr
 
 attr = FalkorDBTensorAttr(group_name="paper", attr_name="x")
-attr_indexed = FalkorDBTensorAttr(group_name="paper", attr_name="x", index=torch.tensor([0, 1, 2]))
+attr_indexed = FalkorDBTensorAttr(
+    group_name="paper", attr_name="x", index=torch.tensor([0, 1, 2])
+)
 ```
 
 ---
@@ -185,8 +185,8 @@ from falkordb_pyg.utils import NodeIDMapper
 
 mapper = NodeIDMapper(falkordb_ids=[100, 200, 300])
 mapper.falkor_to_pyg(200)  # -> 1
-mapper.pyg_to_falkor(1)    # -> 200
-mapper.num_nodes            # -> 3
+mapper.pyg_to_falkor(1)  # -> 200
+mapper.num_nodes  # -> 3
 ```
 
 ## Node ID Remapping
