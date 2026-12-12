@@ -41,7 +41,7 @@ class TestQueryBuilders:
 
     def test_edge_query(self):
         assert build_edge_query("author", "writes", "paper") == (
-            "MATCH (s:`author`)-[r:`writes`]->(d:`paper`) RETURN ID(s), ID(d)"
+            "MATCH (s:`author`)-[r:`writes`]->(d:`paper`) RETURN ID(s), ID(d), ID(r)"
         )
 
     @pytest.mark.parametrize("invalid", ["team`north", "team\x00north"])
