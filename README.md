@@ -125,11 +125,15 @@ Implements [`torch_geometric.data.FeatureStore`](https://pytorch-geometric.readt
 
 | Method | Description |
 |---|---|
-| `_get_tensor(attr)` | Fetch a node-feature tensor (lazy, cached) |
-| `_put_tensor(tensor, attr)` | Store a tensor in the local cache |
-| `_remove_tensor(attr)` | Remove a cached tensor |
-| `_get_tensor_size(attr)` | Return the shape of a tensor |
+| `get_tensor(group_name, attr_name, index=None)` | Fetch a node-feature tensor (lazy, cached) |
+| `put_tensor(tensor, group_name, attr_name)` | Store a tensor in the local cache |
+| `remove_tensor(group_name, attr_name)` | Remove a cached tensor |
+| `get_tensor_size(group_name, attr_name)` | Return the full shape of a tensor |
 | `get_all_tensor_attrs()` | List all registered `TensorAttr` objects |
+| `clear_cache(group_name=None, attr_name=None)` | Evict feature tensors without changing the database |
+
+Integer and boolean scalar properties now keep their type instead of being
+converted to floats. Use `dtypes` to request a different tensor type.
 
 **Constructor:**
 
@@ -137,6 +141,7 @@ Implements [`torch_geometric.data.FeatureStore`](https://pytorch-geometric.readt
 FalkorDBFeatureStore(
     graph,  # falkordb.Graph instance
     node_type_to_label=None,  # Optional Dict[str, str]
+    dtypes=None,  # Map (PyG group name, property name) to a torch dtype
 )
 ```
 
