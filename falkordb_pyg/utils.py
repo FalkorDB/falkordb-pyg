@@ -79,12 +79,10 @@ class NodeIDMapper:
 
 
 def quote_identifier(name: str) -> str:
-    """Return *name* as a backtick-quoted Cypher identifier.
+    """Return *name* as a backtick-quoted FalkorDB identifier.
 
-    Cypher escapes a literal backtick inside a quoted identifier by doubling
-    it.  Without this, a label or property containing a backtick terminates
-    the quoted section early and the remainder is parsed as Cypher — turning
-    a stray identifier into arbitrary query execution.
+    FalkorDB does not accept an escaped backtick in a quoted identifier.
+    Reject backticks and NUL characters before constructing a query.
     """
     if not isinstance(name, str):
         raise TypeError(
@@ -92,8 +90,11 @@ def quote_identifier(name: str) -> str:
         )
     if not name:
         raise ValueError("Cypher identifier must not be empty")
-    escaped = name.replace("`", "``")
-    return f"`{escaped}`"
+    if "`" in name or "\x00" in name:
+        raise ValueError(
+            "Cypher identifier must not contain backticks or NUL characters"
+        )
+    return f"`{name}`"
 
 
 def build_node_ids_query(label: str) -> str:

@@ -10,31 +10,13 @@ from falkordb_pyg.utils import (
     quote_identifier,
 )
 
-HOSTILE = [
-    "paper`) DETACH DELETE n //",
-    "pa`per",
-    "``",
-    "with space",
-    "with\nnewline",
-    "}brace{",
-    "-hyphen-",
-]
-
 
 class TestQuoteIdentifier:
-    @pytest.mark.parametrize("name", HOSTILE + ["paper", "x", "CITES"])
-    def test_round_trips(self, name):
-        """A quoted identifier must parse back to exactly the input string.
-
-        Cypher escapes a literal backtick by doubling it, so undoing the
-        doubling inside the outer quotes has to recover the original.
-        """
-        quoted = quote_identifier(name)
-        assert quoted.startswith("`") and quoted.endswith("`")
-        assert quoted[1:-1].replace("``", "`") == name
-
-    def test_backtick_is_doubled(self):
-        assert quote_identifier("a`b") == "`a``b`"
+    @pytest.mark.parametrize(
+        "name", ["paper", "with space", "with\nnewline", "}brace{//", "-hyphen-"]
+    )
+    def test_preserves_supported_names(self, name):
+        assert quote_identifier(name) == f"`{name}`"
 
     def test_empty_is_rejected(self):
         with pytest.raises(ValueError, match="must not be empty"):
@@ -62,24 +44,24 @@ class TestQueryBuilders:
             "MATCH (s:`author`)-[r:`writes`]->(d:`paper`) RETURN ID(s), ID(d)"
         )
 
-    @pytest.mark.parametrize("hostile", HOSTILE)
-    def test_hostile_label_cannot_add_a_clause(self, hostile):
-        """The injected text must stay inside the quoted identifier."""
-        query = build_node_ids_query(hostile)
-        assert query.count("MATCH") == 1
-        assert query.endswith(") RETURN ID(n) ORDER BY ID(n)")
-
-    @pytest.mark.parametrize("hostile", HOSTILE)
-    def test_hostile_property_cannot_add_a_clause(self, hostile):
-        query = build_feature_query("paper", hostile)
-        assert query.count("MATCH") == 1
-        assert query.endswith(", ID(n) ORDER BY ID(n)")
-
-    @pytest.mark.parametrize("hostile", HOSTILE)
-    def test_hostile_relationship_cannot_add_a_clause(self, hostile):
-        query = build_edge_query("paper", hostile, "paper")
-        assert query.count("MATCH") == 1
-        assert query.endswith(" RETURN ID(s), ID(d)")
+    @pytest.mark.parametrize("invalid", ["team`north", "team\x00north"])
+    @pytest.mark.parametrize(
+        ("builder", "before", "after"),
+        [
+            (build_node_ids_query, (), ()),
+            (build_feature_query, (), ("x",)),
+            (build_feature_query, ("paper",), ()),
+            (build_edge_query, (), ("writes", "paper")),
+            (build_edge_query, ("author",), ("paper",)),
+            (build_edge_query, ("author", "writes"), ()),
+        ],
+        ids=["node-label", "feature-label", "property", "source", "rel", "destination"],
+    )
+    def test_invalid_identifier_is_rejected_in_every_position(
+        self, builder, before, after, invalid
+    ):
+        with pytest.raises(ValueError, match="must not contain"):
+            builder(*before, invalid, *after)
 
 
 class TestNodeIDMapper:

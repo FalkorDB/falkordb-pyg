@@ -113,6 +113,10 @@ feature_store, graph_store = get_remote_backend(
 
 Returns a `(FalkorDBFeatureStore, FalkorDBGraphStore)` tuple.
 
+Database labels, relationship types, and feature property names must be
+non-empty strings without backticks or null characters. Names containing spaces
+or hyphens are supported.
+
 ---
 
 ### `FalkorDBFeatureStore`
