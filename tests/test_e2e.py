@@ -379,6 +379,31 @@ class TestGetRemoteBackendE2E:
         assert ei is not None
         assert ei[0].shape[0] == 3
 
+    def test_quoted_schema_names(self):
+        graph_name = _unique_graph_name()
+        graph = _connect(graph_name)
+        graph.query(
+            """
+            CREATE (p:`paper notes` {`word count`: 7}), (t:`topic-page`),
+                   (p)-[:`links to`]->(t)
+            """
+        )
+        try:
+            edge_type = ("paper", "links", "topic")
+            feature_store, graph_store = get_remote_backend(
+                host=_HOST,
+                port=_PORT,
+                graph_name=graph_name,
+                node_type_to_label={"paper": "paper notes", "topic": "topic-page"},
+                edge_type_to_rel={edge_type: "links to"},
+            )
+            attr = FalkorDBTensorAttr(group_name="paper", attr_name="word count")
+            assert feature_store._get_tensor(attr).item() == 7
+            src, dst = graph_store.get_edge_index(edge_type, layout="coo")
+            assert src.tolist() == dst.tolist() == [0]
+        finally:
+            graph.delete()
+
     def test_custom_mappings(self, hetero_graph_name):
         """Custom node_type_to_label and edge_type_to_rel should work.
 
