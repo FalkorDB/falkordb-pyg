@@ -25,7 +25,6 @@ import torch.nn.functional as F
 from torch_geometric.nn import SAGEConv
 
 from falkordb_pyg import get_remote_backend
-from falkordb_pyg.feature_store import FalkorDBTensorAttr
 
 # ---------------------------------------------------------------------------
 # 0. Configuration
@@ -140,13 +139,11 @@ def main():
     # --- Pre-fetch features and topology ---
     from torch_geometric.data.graph_store import EdgeAttr, EdgeLayout
 
-    x_attr = FalkorDBTensorAttr(group_name="paper", attr_name="x")
-    y_attr = FalkorDBTensorAttr(group_name="paper", attr_name="y")
     edge_attr = EdgeAttr(edge_type=EDGE_TYPE, layout=EdgeLayout.COO)
 
     print("Fetching node features …")
-    x = feature_store._get_tensor(x_attr)  # shape: (N, 128)
-    y = feature_store._get_tensor(y_attr).squeeze()  # shape: (N,)
+    x = feature_store.get_tensor("paper", "x")  # shape: (N, 128)
+    y = feature_store.get_tensor("paper", "y").squeeze(1)  # shape: (N,)
 
     print("Fetching edge index …")
     src, dst = graph_store._get_edge_index(edge_attr)
