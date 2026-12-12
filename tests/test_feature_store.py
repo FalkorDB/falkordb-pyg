@@ -5,6 +5,7 @@ These drive the PUBLIC PyG FeatureStore API wherever possible — the private
 the public surface to ship broken.
 """
 
+import numpy as np
 import pytest
 import torch
 
@@ -101,11 +102,18 @@ class TestFetch:
         expected = [homo_graph.nodes["paper"][nid]["y"] for nid in ordered_ids]
         assert y.tolist() == expected
 
-    def test_empty_label_returns_rank_two_tensor(self):
-        store = FalkorDBFeatureStore(FakeFalkorGraph(nodes={"ghost": {}}))
+    @pytest.mark.parametrize("dtype", [None, torch.bool])
+    def test_empty_label_returns_rank_two_tensor(self, dtype):
+        store = FalkorDBFeatureStore(
+            FakeFalkorGraph(nodes={"Ghost": {}}),
+            node_type_to_label={"ghost": "Ghost"},
+            dtypes={("ghost", "x"): dtype} if dtype is not None else None,
+        )
         with pytest.warns(UserWarning, match="No nodes matched"):
             out = store.get_tensor("ghost", "x")
         assert out.shape == (0, 0)
+        assert out.dtype == (torch.get_default_dtype() if dtype is None else dtype)
+        assert store.get_tensor("ghost", "x").dtype == out.dtype
 
 
 # ---------------------------------------------------------------------------
@@ -240,6 +248,17 @@ class TestCaching:
         store.put_tensor(tensor, "paper", "z")
         tensor[0, 0] = 999.0
         assert store.get_tensor("paper", "z")[0, 0].item() == 1.0
+
+    def test_numpy_input_is_copied_into_the_cache(self, store):
+        array = np.arange(6, dtype=np.int64).reshape(3, 2)[::-1]
+        assert store.put_tensor(array, "paper", "z")
+        array[:] = -1
+        result = store.get_tensor("paper", "z", index=torch.tensor([0, 2]))
+        assert torch.equal(result, torch.tensor([[4, 5], [0, 1]]))
+        result[:] = -2
+        assert torch.equal(
+            store.get_tensor("paper", "z"), torch.tensor([[4, 5], [2, 3], [0, 1]])
+        )
 
     def test_clear_cache_forces_refetch(self, store, homo_graph):
         store.get_tensor("paper", "x")

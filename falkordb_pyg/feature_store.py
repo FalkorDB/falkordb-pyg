@@ -13,6 +13,7 @@ from torch_geometric.data.feature_store import (
     TensorAttr,
     _FieldStatus,
 )
+from torch_geometric.typing import FeatureTensorType
 
 from .utils import build_feature_query
 
@@ -103,7 +104,7 @@ class FalkorDBFeatureStore(FeatureStore):
         rows: Sequence[Sequence[Any]],
         label: str,
         prop: str,
-        group_name: Optional[str] = None,
+        dtype: Optional[torch.dtype],
     ) -> torch.Tensor:
         """Convert FalkorDB result rows into a 2-D feature tensor.
 
@@ -111,11 +112,10 @@ class FalkorDBFeatureStore(FeatureStore):
         scalars or lists (multi-dimensional features).  ``node_id`` is used
         only to point at the offending node when validation fails.
 
-        ``label`` names the FalkorDB label for error messages; ``group_name``
-        is the PyG node type and is what ``dtypes`` is keyed by.
+        ``label`` names the FalkorDB label for error messages; ``dtype``
+        overrides inference when specified.
         """
         where = f"property '{prop}' on :{label}"
-        dtype_key = (group_name if group_name is not None else label, prop)
 
         values = [row[0] for row in rows]
         node_ids = [row[1] if len(row) > 1 else None for row in rows]
@@ -158,8 +158,7 @@ class FalkorDBFeatureStore(FeatureStore):
                         f"ID(n)={nid}; only numeric feature vectors are supported."
                     )
             # Default to float even when FalkorDB returns integer vectors.
-            dtype = self._dtypes.get(dtype_key, torch.float)
-            return torch.tensor(values, dtype=dtype)
+            return torch.tensor(values, dtype=torch.float if dtype is None else dtype)
 
         for val, nid in zip(values, node_ids):
             if isinstance(val, (list, tuple)):
@@ -177,9 +176,8 @@ class FalkorDBFeatureStore(FeatureStore):
 
         # Scalars carry labels, timestamps and masks, where the Python type is
         # meaningful: preserve it instead of flattening everything to float32.
-        override = self._dtypes.get(dtype_key)
-        if override is not None:
-            scalar_dtype = override
+        if dtype is not None:
+            scalar_dtype = dtype
         elif all(isinstance(v, bool) for v in values):
             scalar_dtype = torch.bool
         elif all(isinstance(v, int) and not isinstance(v, bool) for v in values):
@@ -192,6 +190,7 @@ class FalkorDBFeatureStore(FeatureStore):
         """Query FalkorDB and return the full feature tensor for *attr*."""
         label = self._label(attr.group_name)
         prop = attr.attr_name
+        dtype = self._dtypes.get((attr.group_name, prop))
         result = self._graph.query(build_feature_query(label, prop))
 
         rows = result.result_set
@@ -202,9 +201,9 @@ class FalkorDBFeatureStore(FeatureStore):
                 f"node_type_to_label mapping.",
                 stacklevel=2,
             )
-            return torch.zeros((0, 0))
+            return torch.zeros((0, 0), dtype=dtype)
 
-        return self._rows_to_tensor(rows, label, prop, attr.group_name)
+        return self._rows_to_tensor(rows, label, prop, dtype)
 
     def _register(self, attr: TensorAttr) -> None:
         """Record *attr* in the registry if it is not already known."""
@@ -245,10 +244,14 @@ class FalkorDBFeatureStore(FeatureStore):
     # FeatureStore abstract method implementations
     # ------------------------------------------------------------------
 
-    def _put_tensor(self, tensor: torch.Tensor, attr: TensorAttr) -> bool:
+    def _put_tensor(self, tensor: FeatureTensorType, attr: TensorAttr) -> bool:
         """Store a tensor in the local cache (does not write to DB)."""
         key = self._cache_key(attr)
-        self._tensor_cache[key] = tensor.clone()
+        self._tensor_cache[key] = (
+            tensor.clone()
+            if isinstance(tensor, torch.Tensor)
+            else torch.from_numpy(tensor.copy())
+        )
         self._tensor_attrs[key] = FalkorDBTensorAttr(
             group_name=attr.group_name,
             attr_name=attr.attr_name,
