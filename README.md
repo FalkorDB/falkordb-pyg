@@ -21,27 +21,24 @@ See [Current limitations](#current-limitations) before pointing this at a large 
 
 ## Installation
 
-The Quick Start and examples below use the development version. From a checkout
-of this repository, install it with:
+The Quick Start and examples below require `falkordb-pyg` 0.3.0 or later:
+
+```bash
+pip install 'falkordb-pyg[torch]>=0.3.0'
+```
+
+To install from a source checkout instead, run this from the repository root:
 
 ```bash
 pip install '.[torch]'
 ```
 
-For the published version, follow its [release documentation](https://pypi.org/project/falkordb-pyg/).
-
-> **Prerequisite:** PyTorch and PyTorch Geometric must be installed first.
-> Follow the [PyTorch](https://pytorch.org/get-started/locally/) and
-> [PyG](https://pytorch-geometric.readthedocs.io/en/latest/install/installation.html)
-> installation guides for your platform and CUDA version.
-
-```bash
-pip install .
-```
-
-> This resolves the default PyTorch wheel for your platform, which on Linux is a
-> CUDA build. For CPU-only wheels, install torch first from
-> `--index-url https://download.pytorch.org/whl/cpu`.
+The `[torch]` extra installs PyTorch and PyG. Follow the
+[PyTorch](https://pytorch.org/get-started/locally/) and
+[PyG](https://pytorch-geometric.readthedocs.io/en/latest/install/installation.html)
+installation guides to choose wheels for your platform and CUDA version. On
+Linux, the default PyTorch wheel is a CUDA build; for CPU-only wheels, install
+torch first from `--index-url https://download.pytorch.org/whl/cpu`.
 
 > **Neighbour sampling** additionally requires `pyg-lib` **or** `torch-sparse`,
 > which are not installable from PyPI for every platform — see PyG's
