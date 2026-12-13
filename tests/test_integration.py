@@ -15,7 +15,7 @@ import torch
 from torch_geometric.data.graph_store import EdgeAttr, EdgeLayout
 from torch_geometric.sampler import NeighborSampler
 
-from falkordb_pyg import get_remote_backend
+from falkordb_pyg import __version__, get_remote_backend
 from falkordb_pyg.feature_store import FalkorDBFeatureStore
 from falkordb_pyg.graph_store import FalkorDBGraphStore
 
@@ -55,9 +55,7 @@ class TestGetRemoteBackend:
         assert feature_store._node_type_to_label == {"paper": "Paper"}
 
     def test_version_is_exported(self):
-        import falkordb_pyg
-
-        assert isinstance(falkordb_pyg.__version__, str)
+        assert isinstance(__version__, str)
 
 
 # ---------------------------------------------------------------------------

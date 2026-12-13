@@ -16,6 +16,7 @@ import uuid
 import pytest
 import torch
 from falkordb import FalkorDB
+from redis.exceptions import ResponseError
 from torch_geometric.data.graph_store import EdgeAttr, EdgeLayout
 
 from falkordb_pyg import get_remote_backend
@@ -39,9 +40,10 @@ def _drop_graph(graph_name: str) -> None:
     db = FalkorDB(host=_HOST, port=_PORT)
     g = db.select_graph(graph_name)
     try:
-        g.query("MATCH (n) DETACH DELETE n")
-    except Exception:
-        pass
+        g.delete()
+    except ResponseError as exc:
+        if str(exc) != "Invalid graph operation on empty key":
+            raise
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +239,19 @@ class TestFeatureStoreE2E:
 
 @pytest.mark.e2e
 class TestGraphStoreE2E:
+    def test_graph_cleanup_removes_key(self):
+        name = _unique_graph_name()
+        db = FalkorDB(host=_HOST, port=_PORT)
+        graph = db.select_graph(name)
+        graph.query("CREATE (:paper)")
+        try:
+            _drop_graph(name)
+            assert name not in db.list_graphs()
+            _drop_graph(name)
+        finally:
+            if name in db.list_graphs():
+                graph.delete()
+
     def test_get_edge_index_coo(self, homo_graph_name):
         graph = _connect(homo_graph_name)
         store = FalkorDBGraphStore(graph)

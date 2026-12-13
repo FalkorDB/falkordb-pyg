@@ -153,10 +153,23 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 
 | Method | Description |
 |---|---|
-| `_get_edge_index(attr)` | Fetch a COO edge index (lazy, cached) |
-| `_put_edge_index(edge_index, attr)` | Store a COO edge index in the local cache |
-| `_remove_edge_index(attr)` | Remove a cached edge index |
-| `get_all_edge_attrs()` | List all registered `EdgeAttr` objects |
+| `get_edge_index(edge_type, layout="coo")` | Fetch and cache a COO edge index from FalkorDB, or retrieve a cached layout |
+| `put_edge_index(edge_index, edge_type, layout=...)` | Cache a COO, CSR, or CSC edge index locally without writing to FalkorDB |
+| `remove_edge_index(edge_type, layout=...)` | Evict all cached layouts for the given edge type without deleting relationships |
+| `coo()`, `csr()`, `csc()` | View registered edge types in the requested layout using PyG conversion |
+| `get_all_edge_attrs()` | List copies of the registered `EdgeAttr` objects |
+| `id_mapper(node_type)` | Translate between FalkorDB node IDs and contiguous PyG indices |
+| `clear_cache(edge_type=None)` | Clear an edge type, or clear all edge data and node ID mappings when called without arguments |
+
+FalkorDB reads use COO. A direct CSR or CSC lookup requires that layout to
+already be cached; use `csr(store=True)` or `csc(store=True)` to cache a
+conversion first. After clearing the cache, fetch the affected edge types
+again before creating a new PyG loader. If nodes were added or removed,
+clear the entire cache to refresh ID mappings.
+
+The store warns if a fetch matches no edges or drops edges whose endpoints
+cannot be mapped. `graph_store.dropped_edges[edge_type]` reports how many
+edges were dropped during the most recent fetch for that type.
 
 **Constructor:**
 
