@@ -199,6 +199,31 @@ class TestLayout:
         assert len(attrs) == 1
         assert attrs[0].layout == EdgeLayout.COO
 
+    def test_put_csc_replaces_coo_and_discarded_derivatives(self, store):
+        store.get_edge_index(PAPER_CITES, layout="coo")
+        store.csr(store=True)
+        store.csc(store=True)
+
+        row = torch.tensor([2])
+        colptr = torch.tensor([0, 0, 0, 0, 1])
+        store.put_edge_index((row, colptr), PAPER_CITES, layout="csc", size=(4, 4))
+
+        with pytest.raises(KeyError):
+            store.get_edge_index(PAPER_CITES, layout="csr")
+        attrs = store.get_all_edge_attrs()
+        assert [(attr.layout, attr.size) for attr in attrs] == [
+            (EdgeLayout.CSC, (4, 4))
+        ]
+        rows, cols, _ = store.csc(store=True)
+        assert torch.equal(rows[PAPER_CITES], row)
+        assert torch.equal(cols[PAPER_CITES], colptr)
+        store.coo(store=True)
+        coo_row, coo_col = store.get_edge_index(
+            PAPER_CITES, layout="coo", is_sorted=True
+        )
+        assert coo_row.tolist() == [2]
+        assert coo_col.tolist() == [3]
+
     @pytest.mark.parametrize("layout", ["csr", "csc"])
     def test_compressed_lookup_respects_explicit_size(self, store, layout):
         store.get_edge_index(PAPER_CITES, layout="coo")

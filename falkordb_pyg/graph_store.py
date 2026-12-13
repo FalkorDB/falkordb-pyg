@@ -165,28 +165,31 @@ class FalkorDBGraphStore(GraphStore):
     # ------------------------------------------------------------------
 
     def _put_edge_index(self, edge_index: EdgeTensors, edge_attr: EdgeAttr) -> bool:
-        """Store an edge index in the local cache (does not write to DB).
-
-        Converted layouts (CSR/CSC) are accepted so that PyG's own
-        ``csc(store=True)`` / ``csr(store=True)`` conversion caching works.
-        """
+        """Replace an edge type's cached topology without writing to FalkorDB."""
         et = edge_attr.edge_type
         attr = copy.copy(edge_attr)
         if attr.size is None:
             # A missing size truncates the CSC colptr, silently dropping
             # trailing nodes that have no outgoing edges.
             attr.size = self._size_for(et)
-        registered = self._edge_attrs.get(et)
-        if attr.layout == EdgeLayout.COO or (
-            registered is not None and registered.layout == attr.layout
-        ):
-            self._evict_edge_type(et)
+        self._evict_edge_type(et)
         self._edge_index_cache[(et, attr.layout)] = (edge_index, attr)
-        # Keep the canonical COO attr in the registry; conversions are
-        # bookkeeping, not new edge types.
-        if et not in self._edge_attrs:
-            self._edge_attrs[et] = attr
+        self._edge_attrs[et] = attr
         return True
+
+    def _edge_to_layout(
+        self, attr: EdgeAttr, layout: EdgeLayout, store: bool = False
+    ) -> Tuple[torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
+        # PyG normally writes through put_edge_index, but a conversion is not
+        # a topology replacement.
+        row, col, perm = super()._edge_to_layout(attr, layout, store=False)
+        if store and attr.layout != layout:
+            converted = copy.copy(attr)
+            converted.layout = layout
+            if perm is not None:
+                converted.is_sorted = False
+            self._edge_index_cache[(attr.edge_type, layout)] = ((row, col), converted)
+        return row, col, perm
 
     def _get_edge_index(self, edge_attr: EdgeAttr) -> Optional[EdgeTensors]:
         """Return a matching cached index, fetching COO from FalkorDB on a miss."""

@@ -154,7 +154,7 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 | Method | Description |
 |---|---|
 | `get_edge_index(edge_type, layout=...)` | Fetch and cache a COO edge index from FalkorDB, or retrieve a cached layout |
-| `put_edge_index(edge_index, edge_type, layout=...)` | Cache a COO, CSR, or CSC edge index locally without writing to FalkorDB |
+| `put_edge_index(edge_index, edge_type, layout=...)` | Replace cached topology with a COO, CSR, or CSC index without writing to FalkorDB |
 | `remove_edge_index(edge_type, layout=...)` | Evict all cached layouts for the given edge type without deleting relationships |
 | `coo()`, `csr()`, `csc()` | View registered edge types in the requested layout using PyG conversion |
 | `get_all_edge_attrs()` | List copies of the registered `EdgeAttr` objects |
@@ -175,9 +175,8 @@ their features.
 
 The store warns if a fetch matches no edges or drops edges whose endpoints
 cannot be mapped. `graph_store.dropped_edges[edge_type]` reports how many
-edges were dropped when the cached COO index was fetched. Clearing or removing
-the cached index, or replacing it with a COO index via `put_edge_index()`,
-removes its count until the next fetch.
+edges were dropped when the cached COO index was fetched. Clearing, removing,
+or replacing the cached topology removes its count until the next fetch.
 
 **Constructor:**
 
