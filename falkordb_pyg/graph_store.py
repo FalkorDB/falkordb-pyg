@@ -43,7 +43,7 @@ class FalkorDBGraphStore(GraphStore):
         self._edge_type_to_rel: Dict[EdgeType, str] = edge_type_to_rel or {}
 
         self._edge_index_cache: Dict[
-            Tuple[EdgeType, EdgeLayout], Tuple[EdgeTensors, Tuple[int, int]]
+            Tuple[EdgeType, EdgeLayout], Tuple[EdgeTensors, EdgeAttr]
         ] = {}
         # Cache: node_type -> NodeIDMapper
         self._id_mappers: Dict[str, NodeIDMapper] = {}
@@ -178,7 +178,7 @@ class FalkorDBGraphStore(GraphStore):
             attr.size = self._size_for(et)
         if attr.layout == EdgeLayout.COO:
             self._evict_edge_type(et)
-        self._edge_index_cache[(et, attr.layout)] = (edge_index, attr.size)
+        self._edge_index_cache[(et, attr.layout)] = (edge_index, attr)
         # Keep the canonical COO attr in the registry; conversions are
         # bookkeeping, not new edge types.
         if et not in self._edge_attrs or self._edge_attrs[et].layout == attr.layout:
@@ -198,12 +198,14 @@ class FalkorDBGraphStore(GraphStore):
             # A fresh fetch supersedes any locally cached compressed layout.
             self._evict_edge_type(et)
             edge_index = self._fetch_edge_index(et)
-            size = self._size_for(et)
-            self._edge_index_cache[key] = (edge_index, size)
-            self._edge_attrs[et] = EdgeAttr(edge_type=et, layout=layout, size=size)
+            attr = EdgeAttr(edge_type=et, layout=layout, size=self._size_for(et))
+            self._edge_index_cache[key] = (edge_index, attr)
+            self._edge_attrs[et] = attr
 
-        edge_index, size = self._edge_index_cache[key]
-        if edge_attr.size is not None and edge_attr.size != size:
+        edge_index, attr = self._edge_index_cache[key]
+        if edge_attr.size is not None and edge_attr.size != attr.size:
+            return None
+        if layout == EdgeLayout.COO and edge_attr.is_sorted and not attr.is_sorted:
             return None
         return edge_index
 

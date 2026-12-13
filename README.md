@@ -164,7 +164,9 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 Pass `layout="coo"` to read and cache edges from FalkorDB. A direct CSR or CSC
 lookup requires that layout to already be cached; use `csr(store=True)` or
 `csc(store=True)` to cache a conversion first. If you specify a `size` on
-lookup, it must match the stored dimensions.
+lookup, it must match the stored dimensions. COO reads from FalkorDB are
+not guaranteed to be sorted; requesting `is_sorted=True` requires a COO
+index cached with that flag.
 
 After clearing the cache, fetch the affected edge types again before creating a
 new PyG loader. After adding or removing nodes, clear both `graph_store` and

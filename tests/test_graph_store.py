@@ -151,6 +151,20 @@ class TestEdgeAttrs:
 
 
 class TestLayout:
+    def test_coo_lookup_requires_sorted_index_if_requested(self, store):
+        with pytest.raises(KeyError):
+            store.get_edge_index(PAPER_CITES, layout="coo", is_sorted=True)
+
+        assert store.get_edge_index(PAPER_CITES, layout="coo")[1].tolist() == [1, 2, 0]
+        with pytest.raises(KeyError):
+            store.get_edge_index(PAPER_CITES, layout="coo", is_sorted=True)
+
+        sorted_index = (torch.tensor([1, 0, 1]), torch.tensor([0, 1, 2]))
+        store.put_edge_index(sorted_index, PAPER_CITES, layout="coo", is_sorted=True)
+        for kwargs in ({}, {"is_sorted": True}):
+            _, col = store.get_edge_index(PAPER_CITES, layout="coo", **kwargs)
+            assert col.tolist() == [0, 1, 2]
+
     def test_non_coo_get_returns_none_rather_than_coo_tensors(self, store):
         """0.2.1 answered a CSR request with COO tensors and no error."""
         assert (
