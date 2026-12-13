@@ -210,19 +210,25 @@ class TestLayout:
         ptr = row if layout == "csr" else col
         assert ptr.numel() == 4
 
-    def test_replacing_registered_csc_refreshes_its_size(self, store):
+    def test_replacing_registered_csc_refreshes_size_and_evicts_csr(self, store):
         row = torch.tensor([0])
         store.put_edge_index(
             (row, torch.tensor([0, 0, 1, 1])), PAPER_CITES, layout="csc", size=(3, 3)
         )
+        store.csr(store=True)
         store.put_edge_index(
             (row, torch.tensor([0, 0, 1, 1, 1])),
             PAPER_CITES,
             layout="csc",
             size=(4, 4),
         )
+        with pytest.raises(KeyError):
+            store.get_edge_index(PAPER_CITES, layout="csr")
+
         _, colptr, _ = store.csc()
         assert colptr[PAPER_CITES].tolist() == [0, 0, 1, 1, 1]
+        rowptr, _, _ = store.csr()
+        assert rowptr[PAPER_CITES].tolist() == [0, 1, 1, 1, 1]
 
     @pytest.mark.parametrize("layout", ["csr", "csc"])
     def test_replacing_coo_evicts_cached_conversion(self, store, layout):

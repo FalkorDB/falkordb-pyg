@@ -176,12 +176,15 @@ class FalkorDBGraphStore(GraphStore):
             # A missing size truncates the CSC colptr, silently dropping
             # trailing nodes that have no outgoing edges.
             attr.size = self._size_for(et)
-        if attr.layout == EdgeLayout.COO:
+        registered = self._edge_attrs.get(et)
+        if attr.layout == EdgeLayout.COO or (
+            registered is not None and registered.layout == attr.layout
+        ):
             self._evict_edge_type(et)
         self._edge_index_cache[(et, attr.layout)] = (edge_index, attr)
         # Keep the canonical COO attr in the registry; conversions are
         # bookkeeping, not new edge types.
-        if et not in self._edge_attrs or self._edge_attrs[et].layout == attr.layout:
+        if et not in self._edge_attrs:
             self._edge_attrs[et] = attr
         return True
 
