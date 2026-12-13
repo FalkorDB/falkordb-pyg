@@ -42,8 +42,9 @@ class FalkorDBGraphStore(GraphStore):
         self._node_type_to_label: Dict[str, str] = node_type_to_label or {}
         self._edge_type_to_rel: Dict[EdgeType, str] = edge_type_to_rel or {}
 
-        # Cache: (edge_type, layout) -> (row_tensor, col_tensor)
-        self._edge_index_cache: Dict[Tuple[EdgeType, EdgeLayout], EdgeTensors] = {}
+        self._edge_index_cache: Dict[
+            Tuple[EdgeType, EdgeLayout], Tuple[EdgeTensors, Tuple[int, int]]
+        ] = {}
         # Cache: node_type -> NodeIDMapper
         self._id_mappers: Dict[str, NodeIDMapper] = {}
         # Registered edge attrs (populated by put_edge_index or discovered lazily)
@@ -177,39 +178,34 @@ class FalkorDBGraphStore(GraphStore):
             attr.size = self._size_for(et)
         if attr.layout == EdgeLayout.COO:
             self._evict_edge_type(et)
-        self._edge_index_cache[(et, attr.layout)] = edge_index
+        self._edge_index_cache[(et, attr.layout)] = (edge_index, attr.size)
         # Keep the canonical COO attr in the registry; conversions are
         # bookkeeping, not new edge types.
-        if et not in self._edge_attrs:
+        if et not in self._edge_attrs or self._edge_attrs[et].layout == attr.layout:
             self._edge_attrs[et] = attr
         return True
 
     def _get_edge_index(self, edge_attr: EdgeAttr) -> Optional[EdgeTensors]:
-        """Return a COO edge index, fetching from FalkorDB if not cached."""
+        """Return a matching cached index, fetching COO from FalkorDB on a miss."""
         et = edge_attr.edge_type
         layout = edge_attr.layout
+        key = (et, layout)
 
-        cached = self._edge_index_cache.get((et, layout))
-        if cached is not None:
-            return cached
+        if key not in self._edge_index_cache:
+            if layout != EdgeLayout.COO:
+                return None
 
-        if layout != EdgeLayout.COO:
-            # Never answer a CSR/CSC request with COO tensors — that is
-            # silently misinterpreted topology.  Returning None lets PyG's
-            # base class perform (or report the absence of) a conversion.
+            # A fresh fetch supersedes any locally cached compressed layout.
+            self._evict_edge_type(et)
+            edge_index = self._fetch_edge_index(et)
+            size = self._size_for(et)
+            self._edge_index_cache[key] = (edge_index, size)
+            self._edge_attrs[et] = EdgeAttr(edge_type=et, layout=layout, size=size)
+
+        edge_index, size = self._edge_index_cache[key]
+        if edge_attr.size is not None and edge_attr.size != size:
             return None
-
-        # A fresh database fetch supersedes any locally cached compressed layout.
-        self._evict_edge_type(et)
-        src_t, dst_t = self._fetch_edge_index(et)
-        self._edge_index_cache[(et, EdgeLayout.COO)] = (src_t, dst_t)
-        self._edge_attrs[et] = EdgeAttr(
-            edge_type=et,
-            layout=EdgeLayout.COO,
-            is_sorted=False,
-            size=self._size_for(et),
-        )
-        return self._edge_index_cache[(et, EdgeLayout.COO)]
+        return edge_index
 
     def _remove_edge_index(self, edge_attr: EdgeAttr) -> bool:
         """Evict a cached edge index.

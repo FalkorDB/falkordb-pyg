@@ -153,7 +153,7 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 
 | Method | Description |
 |---|---|
-| `get_edge_index(edge_type, layout="coo")` | Fetch and cache a COO edge index from FalkorDB, or retrieve a cached layout |
+| `get_edge_index(edge_type, layout=...)` | Fetch and cache a COO edge index from FalkorDB, or retrieve a cached layout |
 | `put_edge_index(edge_index, edge_type, layout=...)` | Cache a COO, CSR, or CSC edge index locally without writing to FalkorDB |
 | `remove_edge_index(edge_type, layout=...)` | Evict all cached layouts for the given edge type without deleting relationships |
 | `coo()`, `csr()`, `csc()` | View registered edge types in the requested layout using PyG conversion |
@@ -161,15 +161,21 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 | `id_mapper(node_type)` | Translate between FalkorDB node IDs and contiguous PyG indices |
 | `clear_cache(edge_type=None)` | Clear an edge type, or clear all edge data and node ID mappings when called without arguments |
 
-FalkorDB reads use COO. A direct CSR or CSC lookup requires that layout to
-already be cached; use `csr(store=True)` or `csc(store=True)` to cache a
-conversion first. After clearing the cache, fetch the affected edge types
-again before creating a new PyG loader. If nodes were added or removed,
-clear the entire cache to refresh ID mappings.
+Pass `layout="coo"` to read and cache edges from FalkorDB. A direct CSR or CSC
+lookup requires that layout to already be cached; use `csr(store=True)` or
+`csc(store=True)` to cache a conversion first. If you specify a `size` on
+lookup, it must match the stored dimensions.
+
+After clearing the cache, fetch the affected edge types again before creating a
+new PyG loader. After adding or removing nodes, clear both `graph_store` and
+`feature_store` with `clear_cache()` so remapped node indices still align with
+their features.
 
 The store warns if a fetch matches no edges or drops edges whose endpoints
 cannot be mapped. `graph_store.dropped_edges[edge_type]` reports how many
-edges were dropped during the most recent fetch for that type.
+edges were dropped when the cached COO index was fetched. Clearing or removing
+the cached index, or replacing it with a COO index via `put_edge_index()`,
+removes its count until the next fetch.
 
 **Constructor:**
 

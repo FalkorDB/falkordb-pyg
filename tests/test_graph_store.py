@@ -186,6 +186,31 @@ class TestLayout:
         assert attrs[0].layout == EdgeLayout.COO
 
     @pytest.mark.parametrize("layout", ["csr", "csc"])
+    def test_compressed_lookup_respects_explicit_size(self, store, layout):
+        store.get_edge_index(PAPER_CITES, layout="coo")
+        getattr(store, layout)(store=True)
+        with pytest.raises(KeyError):
+            store.get_edge_index(PAPER_CITES, layout=layout, size=(4, 4))
+
+        row, col = store.get_edge_index(PAPER_CITES, layout=layout, size=(3, 3))
+        ptr = row if layout == "csr" else col
+        assert ptr.numel() == 4
+
+    def test_replacing_registered_csc_refreshes_its_size(self, store):
+        row = torch.tensor([0])
+        store.put_edge_index(
+            (row, torch.tensor([0, 0, 1, 1])), PAPER_CITES, layout="csc", size=(3, 3)
+        )
+        store.put_edge_index(
+            (row, torch.tensor([0, 0, 1, 1, 1])),
+            PAPER_CITES,
+            layout="csc",
+            size=(4, 4),
+        )
+        _, colptr, _ = store.csc()
+        assert colptr[PAPER_CITES].tolist() == [0, 0, 1, 1, 1]
+
+    @pytest.mark.parametrize("layout", ["csr", "csc"])
     def test_replacing_coo_evicts_cached_conversion(self, store, layout):
         store.get_edge_index(PAPER_CITES, layout="coo")
         convert = getattr(store, layout)
