@@ -153,10 +153,30 @@ Implements [`torch_geometric.data.GraphStore`](https://pytorch-geometric.readthe
 
 | Method | Description |
 |---|---|
-| `_get_edge_index(attr)` | Fetch a COO edge index (lazy, cached) |
-| `_put_edge_index(edge_index, attr)` | Store a COO edge index in the local cache |
-| `_remove_edge_index(attr)` | Remove a cached edge index |
-| `get_all_edge_attrs()` | List all registered `EdgeAttr` objects |
+| `get_edge_index(edge_type, layout=...)` | Fetch and cache a COO edge index from FalkorDB, or retrieve a cached layout |
+| `put_edge_index(edge_index, edge_type, layout=...)` | Replace cached topology with a COO, CSR, or CSC index without writing to FalkorDB |
+| `remove_edge_index(edge_type, layout=...)` | Evict all cached layouts for the given edge type without deleting relationships |
+| `coo()`, `csr()`, `csc()` | View registered edge types in the requested layout using PyG conversion |
+| `get_all_edge_attrs()` | List copies of the registered `EdgeAttr` objects |
+| `id_mapper(node_type)` | Translate between FalkorDB node IDs and contiguous PyG indices |
+| `clear_cache(edge_type=None)` | Clear an edge type, or clear all edge data and node ID mappings when called without arguments |
+
+Pass `layout="coo"` to read and cache edges from FalkorDB. A direct CSR or CSC
+lookup requires that layout to already be cached; use `csr(store=True)` or
+`csc(store=True)` to cache a conversion first. If you specify a `size` on
+lookup, it must match the stored dimensions. COO reads from FalkorDB are
+not guaranteed to be sorted; requesting `is_sorted=True` requires a COO
+index cached with that flag.
+
+After clearing the cache, fetch the affected edge types again before creating a
+new PyG loader. After adding or removing nodes, clear both `graph_store` and
+`feature_store` with `clear_cache()` so remapped node indices still align with
+their features.
+
+The store warns if a fetch matches no edges or drops edges whose endpoints
+cannot be mapped. `graph_store.dropped_edges[edge_type]` reports how many
+edges were dropped when the cached COO index was fetched. Clearing, removing,
+or replacing the cached topology removes its count until the next fetch.
 
 **Constructor:**
 
