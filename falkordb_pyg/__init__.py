@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
-from typing import TYPE_CHECKING, Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from falkordb import FalkorDB
 
 try:
+    import torch
+
     from .feature_store import FalkorDBFeatureStore, FalkorDBTensorAttr
     from .graph_store import FalkorDBGraphStore
 except ImportError as exc:  # pragma: no cover - depends on the install extras
@@ -31,9 +33,6 @@ except ImportError as exc:  # pragma: no cover - depends on the install extras
     ) from exc
 
 from .utils import NodeIDMapper
-
-if TYPE_CHECKING:
-    import torch
 
 try:
     __version__ = _version("falkordb-pyg")
@@ -56,7 +55,7 @@ def get_remote_backend(
     graph_name: str = "default",
     node_type_to_label: Optional[Dict[str, str]] = None,
     edge_type_to_rel: Optional[Dict[Tuple[str, str, str], str]] = None,
-    dtypes: Optional[Dict[Tuple[str, str], "torch.dtype"]] = None,
+    dtypes: Optional[Dict[Tuple[str, str], torch.dtype]] = None,
     read_only: bool = True,
     graph=None,
 ) -> Tuple[FalkorDBFeatureStore, FalkorDBGraphStore]:

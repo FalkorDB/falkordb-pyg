@@ -8,6 +8,7 @@ Note that iterating a :class:`~torch_geometric.loader.NeighborLoader` also needs
 therefore assert on the sampler's view of the graph rather than on batches.
 """
 
+from typing import get_type_hints
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -65,6 +66,22 @@ class TestGetRemoteBackend:
     def test_both_stores_share_one_connection(self, homo_graph):
         feature_store, graph_store = get_remote_backend(graph=homo_graph)
         assert feature_store._graph is graph_store._graph
+
+    def test_factory_options_control_tensor_dtype_and_query_mode(
+        self, homo_graph, monkeypatch
+    ):
+        def unexpected_read_only_query(*args, **kwargs):
+            pytest.fail("Factory did not forward read_only=False")
+
+        monkeypatch.setattr(homo_graph, "ro_query", unexpected_read_only_query)
+        feature_store, graph_store = get_remote_backend(
+            graph=homo_graph, dtypes={("paper", "x"): torch.float64}, read_only=False
+        )
+        assert feature_store.get_tensor("paper", "x").dtype == torch.float64
+        assert graph_store.get_edge_index(PAPER_CITES, layout="coo") is not None
+
+    def test_factory_type_hints_resolve_at_runtime(self):
+        assert "dtypes" in get_type_hints(get_remote_backend)
 
     def test_version_is_exported(self):
         assert isinstance(__version__, str)

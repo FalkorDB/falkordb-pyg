@@ -108,10 +108,29 @@ feature_store, graph_store = get_remote_backend(
     graph_name="default",  # Graph name in FalkorDB
     node_type_to_label=None,  # Dict[str, str] — PyG type → FalkorDB label
     edge_type_to_rel=None,  # Dict[Tuple, str] — PyG edge triple → rel type
+    dtypes=None,  # Map (PyG node type, property name) to a torch dtype
+    read_only=True,  # Use GRAPH.RO_QUERY for reads
+    graph=None,  # Reuse an existing graph handle
 )
 ```
 
 Returns a `(FalkorDBFeatureStore, FalkorDBGraphStore)` tuple.
+
+Reads use `GRAPH.RO_QUERY` by default so a replica can serve them. Set
+`read_only=False` if your server does not support that command.
+
+For an authenticated or TLS connection, pass an existing graph handle:
+
+```python
+from falkordb import FalkorDB
+from falkordb_pyg import get_remote_backend
+
+db = FalkorDB(host=host, username=username, password=password, ssl=True)
+feature_store, graph_store = get_remote_backend(graph=db.select_graph("papers"))
+```
+
+Both stores share the supplied handle; `host`, `port`, and `graph_name` are
+ignored when `graph` is provided.
 
 Database labels, relationship types, and feature property names must be
 non-empty strings without backticks or null characters. Names containing spaces
