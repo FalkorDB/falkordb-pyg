@@ -43,8 +43,12 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        # The test deps include the full CUDA torch stack: ~2.6 GiB per Python
+        # version, so the matrix alone exceeds the 10 GiB Actions cache cap and
+        # restoring it is no faster than a fresh install. Must stay explicit:
+        # setup-uv caches by default when the input is omitted.
         with:
-          enable-cache: true
+          enable-cache: false
 
       - name: Install dependencies
         run: uv sync --locked --extra test
@@ -74,6 +78,10 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        # Small cache shared with lint.yml. Only main saves it; PRs restore.
+        with:
+          enable-cache: true
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build
         run: uv build

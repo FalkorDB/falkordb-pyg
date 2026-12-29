@@ -152,6 +152,11 @@ The package implements PyG's remote backend protocol:
 - **`spellcheck.yml`**: Runs pyspelling on all `*.md` files; custom wordlist at `.github/wordlist.txt`
 - **`test.yml`**: Runs pytest against a `falkordb/falkordb:edge` Docker service on Python 3.10–3.13; also builds the wheel, checks `py.typed` ships, and verifies the package import-errors helpfully without the `torch` extra; uploads coverage to Codecov
 - **`publish.yml`**: Publishes to PyPI on version tags (`v*.*.*`) using `uv build` and `uv publish`
+- **uv cache**: every `astral-sh/setup-uv` step must set `enable-cache`
+  explicitly, because omitting it turns caching on. The pytest matrix keeps it
+  `false`: the CUDA torch stack makes each entry about 2.6 GiB, which overflows the
+  repository's 10 GiB cache cap. Small caches (Lint, Package) save only from `main`
+  (`save-cache: ${{ github.ref == 'refs/heads/main' }}`). Release builds don't use the cache.
 
 ## Before Finishing a Task
 
